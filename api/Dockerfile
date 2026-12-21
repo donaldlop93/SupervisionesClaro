@@ -3,7 +3,7 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 COPY api/package.json ./api/package.json
 COPY web/package.json ./web/package.json
-RUN npm ci --workspace api --include-workspace-root=false
+RUN npm ci --workspace api --include-workspace-root=false --no-audit --no-fund --fetch-retries=5 --fetch-retry-mintimeout=5000 --fetch-retry-maxtimeout=30000 --fetch-timeout=120000
 COPY api ./api
 RUN npm run build --workspace api
 
@@ -13,7 +13,7 @@ ENV NODE_ENV=production
 COPY package.json package-lock.json ./
 COPY api/package.json ./api/package.json
 COPY web/package.json ./web/package.json
-RUN npm ci --omit=dev --workspace api --include-workspace-root=false && npm cache clean --force
+RUN npm ci --omit=dev --workspace api --include-workspace-root=false --no-audit --no-fund --fetch-retries=5 --fetch-retry-mintimeout=5000 --fetch-retry-maxtimeout=30000 --fetch-timeout=120000 && npm cache clean --force
 COPY --from=build /app/api/dist ./api/dist
 COPY supabase/migrations ./api/migrations
 WORKDIR /app/api
