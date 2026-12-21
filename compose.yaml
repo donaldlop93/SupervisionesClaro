@@ -1,13 +1,12 @@
 services:
   db:
-    image: supabase/postgres:17.6.1.136
+    build:
+      context: .
+      dockerfile: supabase/docker/db.Dockerfile
     restart: unless-stopped
     volumes:
-      - db-data:/var/lib/postgresql/data
+      - db-data-v2:/var/lib/postgresql/data
       - db-config:/etc/postgresql-custom
-      - ./supabase/docker/init/roles.sql:/docker-entrypoint-initdb.d/init-scripts/99-roles.sql:ro
-      - ./supabase/docker/init/jwt.sql:/docker-entrypoint-initdb.d/init-scripts/99-jwt.sql:ro
-      - ./supabase/docker/init/privileges.sql:/docker-entrypoint-initdb.d/migrations/99-privileges.sql:ro
     healthcheck:
       test: ['CMD', 'pg_isready', '-U', 'postgres', '-h', 'localhost']
       interval: 5s
@@ -87,7 +86,9 @@ services:
       PGRST_APP_SETTINGS_JWT_EXP: ${JWT_EXPIRY:-3600}
 
   api-gw:
-    image: envoyproxy/envoy:v1.39.6
+    build:
+      context: .
+      dockerfile: supabase/docker/api-gw.Dockerfile
     restart: unless-stopped
     depends_on:
       auth:
@@ -99,8 +100,6 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-    volumes:
-      - ./supabase/docker/envoy.yaml:/etc/envoy/envoy.yaml:ro
     command: ['envoy', '-c', '/etc/envoy/envoy.yaml']
 
   api:
@@ -145,5 +144,5 @@ services:
       - '127.0.0.1:${WEB_PORT:-8080}:80'
 
 volumes:
-  db-data:
+  db-data-v2:
   db-config:
