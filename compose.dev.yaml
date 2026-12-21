@@ -1,0 +1,7 @@
+services:
+  db:
+    ports:
+      - '127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432'
+  api-gw:
+    ports:
+      - '127.0.0.1:${API_GW_HOST_PORT:-8000}:8000'

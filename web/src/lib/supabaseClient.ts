@@ -154,7 +154,10 @@ export function createSupabaseDataClient(env: AppEnv): DataClient {
         .insert({ nombre })
         .select('id, nombre')
         .single();
-      if (error) throw new Error(mensajeError(error, 'No se pudo crear la sucursal'));
+      if (error) {
+        if (error.code === '23505') throw new Error('Ya existe una sucursal con ese nombre');
+        throw new Error(mensajeError(error, 'No se pudo crear la sucursal'));
+      }
       return { id: data.id as string, nombre: data.nombre as string };
     },
 
@@ -165,7 +168,10 @@ export function createSupabaseDataClient(env: AppEnv): DataClient {
         .eq('id', id)
         .select('id, nombre')
         .single();
-      if (error) throw new Error(mensajeError(error, 'No se pudo renombrar la sucursal'));
+      if (error) {
+        if (error.code === '23505') throw new Error('Ya existe una sucursal con ese nombre');
+        throw new Error(mensajeError(error, 'No se pudo renombrar la sucursal'));
+      }
       return { id: data.id as string, nombre: data.nombre as string };
     },
 
