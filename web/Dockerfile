@@ -1,4 +1,5 @@
 FROM node:24-alpine AS build
+ENV NODE_OPTIONS=--dns-result-order=ipv4first
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY api/package.json ./api/package.json

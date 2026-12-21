@@ -107,6 +107,7 @@ services:
     build:
       context: .
       dockerfile: api/Dockerfile
+      network: host
     restart: unless-stopped
     depends_on:
       db:
@@ -135,6 +136,7 @@ services:
     build:
       context: .
       dockerfile: web/Dockerfile
+      network: host
       args:
         VITE_SUPABASE_URL: ${PUBLIC_APP_URL:?PUBLIC_APP_URL requerido}/supabase
         VITE_SUPABASE_ANON_KEY: ${ANON_KEY:?ANON_KEY requerido}
