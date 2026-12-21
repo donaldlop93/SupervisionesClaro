@@ -135,10 +135,6 @@ services:
     build:
       context: .
       dockerfile: web/Dockerfile
-      args:
-        VITE_SUPABASE_URL: ${PUBLIC_APP_URL:?PUBLIC_APP_URL requerido}/supabase
-        VITE_SUPABASE_ANON_KEY: ${ANON_KEY:?ANON_KEY requerido}
-        VITE_API_URL: /api
     restart: unless-stopped
     depends_on:
       api:
