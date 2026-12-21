@@ -143,8 +143,6 @@ alter table public.sucursales enable row level security;
 alter table public.profiles enable row level security;
 alter table public.usuario_sucursales enable row level security;
 
-alter role service_role bypassrls;
-
 grant usage on schema public to anon, authenticated, service_role;
 
 grant select on public.configuracion_app to anon, authenticated;
