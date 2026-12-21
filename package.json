@@ -1,0 +1,16 @@
+{
+  "name": "supervisiones-claro",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "web",
+    "api"
+  ],
+  "scripts": {
+    "dev:api": "npm run dev --workspace api",
+    "dev:web": "npm run dev --workspace web",
+    "build": "npm run build --workspace api && npm run build --workspace web",
+    "test": "npm run test --workspace api && npm run test --workspace web",
+    "typecheck": "npm run typecheck --workspace api && npm run typecheck --workspace web"
+  }
+}

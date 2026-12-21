@@ -1,0 +1,18 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand: #da291c;
+  --color-brand-hover: #b31b10;
+  --color-fondo: #f4f5f7;
+  --color-tarjeta: #ffffff;
+  --color-texto: #1f2937;
+  --color-secundario: #6b7280;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+body {
+  margin: 0;
+  background-color: var(--color-fondo);
+  color: var(--color-texto);
+  font-family: var(--font-sans);
+}
