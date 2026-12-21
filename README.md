@@ -40,7 +40,7 @@ Genera secretos y crea `.env` (no se sube a git):
 node scripts/generate-secrets.mjs
 ```
 
-Copia `.env.example` a `.env` y pega la salida. Completa `VITE_SUPABASE_ANON_KEY` con `ANON_KEY` y define las credenciales de `BOOTSTRAP_ADMIN_*`.
+Copia `.env.example` a `.env` y pega la salida. Completa `VITE_SUPABASE_ANON_KEY` con `ANON_KEY` y define las credenciales de `BOOTSTRAP_ADMIN_*`. Para desarrollo local no hace falta escribir `DATABASE_URL` ni las variables `SUPABASE_*`: `npm run dev:api` carga el `.env` de la raíz y deriva `DATABASE_URL` desde `POSTGRES_PASSWORD`, `SUPABASE_URL=http://localhost:8000` y las llaves desde `ANON_KEY`/`SERVICE_ROLE_KEY`.
 
 Levanta solo el stack Supabase en local:
 
@@ -114,7 +114,7 @@ La URL del laboratorio será `https://<nombre>.<tailnet>.ts.net`.
 
 ### 2. Coolify
 
-1. Crea un proyecto y agrega un recurso **Public Repository** apuntando a `https://github.com/donaldlop93/SupervisionesClaro`, rama `main`, con **Docker Compose** como build pack y `compose.yaml` como ruta.
+1. Crea un proyecto y agrega un recurso **Public Repository** apuntando a `https://github.com/donaldlop93/SupervisionesClaro`, rama `fase-1-base` (o `main` cuando se fusione), con **Docker Compose** como build pack y `compose.yaml` como ruta.
 2. Define las variables de entorno del proyecto (base de datos y secretos):
    - `PUBLIC_APP_URL=https://<nombre>.<tailnet>.ts.net`
    - `WEB_PORT=8080`

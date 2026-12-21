@@ -64,3 +64,10 @@ export class ErrorEmailDuplicado extends Error {
     this.name = 'ErrorEmailDuplicado';
   }
 }
+
+export class ErrorUltimoAdmin extends Error {
+  constructor() {
+    super('No se puede desactivar o degradar al último admin activo');
+    this.name = 'ErrorUltimoAdmin';
+  }
+}

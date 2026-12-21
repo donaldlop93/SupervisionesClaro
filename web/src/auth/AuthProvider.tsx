@@ -103,6 +103,46 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [client, limpiarSesion]);
 
+  useEffect(() => {
+    if (!user) return;
+    let cancelado = false;
+
+    async function revalidar() {
+      try {
+        const actualizado = await client.getPerfil(user!.id);
+        if (cancelado) return;
+        if (!actualizado || !actualizado.activo) {
+          await client.signOut().catch(() => undefined);
+          if (!cancelado) limpiarSesion();
+          return;
+        }
+        setPerfil(actualizado);
+        const sucursales = await client.getMisSucursales(user!.id);
+        if (!cancelado) setSucursalIds(sucursales);
+      } catch {
+        // Error transitorio de red: se reintenta al siguiente foco o intervalo.
+      }
+    }
+
+    function alEnfocar() {
+      void revalidar();
+    }
+    function alCambiarVisibilidad() {
+      if (document.visibilityState === 'visible') void revalidar();
+    }
+
+    window.addEventListener('focus', alEnfocar);
+    document.addEventListener('visibilitychange', alCambiarVisibilidad);
+    const intervalo = window.setInterval(() => void revalidar(), 60_000);
+
+    return () => {
+      cancelado = true;
+      window.removeEventListener('focus', alEnfocar);
+      document.removeEventListener('visibilitychange', alCambiarVisibilidad);
+      window.clearInterval(intervalo);
+    };
+  }, [client, user, limpiarSesion]);
+
   const signIn = useCallback(
     async (email: string, password: string) => {
       const usuario = await client.signIn(email.trim().toLowerCase(), password);

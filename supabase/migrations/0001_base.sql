@@ -54,7 +54,7 @@ before insert or update of nombre on public.sucursales
 for each row execute function public.normalizar_sucursal();
 
 create table public.profiles (
-  id uuid primary key references auth.users(id) on delete restrict,
+  id uuid primary key references auth.users(id) on delete cascade,
   nombre_completo text not null check (btrim(nombre_completo) <> ''),
   email text not null unique check (email = lower(btrim(email)) and email <> ''),
   rol public.rol_usuario not null default 'supervisor',

@@ -68,15 +68,19 @@ export function createSupabaseDataClient(env: AppEnv): DataClient {
     },
 
     async actualizarConfig(input: ActualizarConfigPayload): Promise<void> {
-      const { error } = await client
+      const { data, error } = await client
         .from('configuracion_app')
         .update({
           nombre_empresa: input.nombreEmpresa,
           logo_url: input.logoUrl,
           radio_tolerancia_metros: input.radioToleranciaMetros,
         })
-        .eq('id', true);
+        .eq('id', true)
+        .select('id');
       if (error) throw new Error(mensajeError(error, 'No se pudo guardar la configuración'));
+      if (!data || data.length === 0) {
+        throw new Error('No tienes permiso para esta acción');
+      }
     },
 
     async getSesion(): Promise<SesionActiva | null> {

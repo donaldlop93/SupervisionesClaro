@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildApp } from '../src/app';
 import { AdminUsuariosService } from '../src/usuarios/service';
 import { crearEntorno, FakeAuthGateway, IDS, InMemoryUsuariosRepository, SUCURSALES } from './helpers/fakes';
@@ -288,6 +288,42 @@ describe('API admin de usuarios', () => {
       expect(response.statusCode).toBe(500);
       expect(auth.baneados.has(IDS.admin2)).toBe(false);
       expect(repo.perfiles.get(IDS.admin2)?.activo).toBe(true);
+    });
+
+    it('serializa la desactivación concurrente de los dos últimos admins', async () => {
+      repo.seedPerfil({
+        id: IDS.admin2,
+        nombre_completo: 'Admin Dos',
+        email: 'admin2@test.local',
+        rol: 'admin',
+        activo: true,
+        sucursalIds: [],
+      });
+      auth.seedToken('token-admin2', IDS.admin2);
+      // Simula la lectura no atómica: ambas peticiones creen que el otro admin sigue activo.
+      repo.contarAdminsActivosExcluyendo = vi.fn(async () => 1);
+
+      const [r1, r2] = await Promise.all([
+        patch(IDS.admin, { activo: false }, 'token-admin'),
+        patch(IDS.admin2, { activo: false }, 'token-admin2'),
+      ]);
+
+      const estados = [r1.statusCode, r2.statusCode].sort((a, b) => a - b);
+      expect(estados).toEqual([200, 409]);
+      const rechazada = r1.statusCode === 409 ? r1 : r2;
+      expect(rechazada.json().error).toMatch(/último admin activo/);
+
+      const activos = [...repo.perfiles.values()].filter(
+        (perfil) => perfil.rol === 'admin' && perfil.activo,
+      );
+      expect(activos).toHaveLength(1);
+      const inactivo = [repo.perfiles.get(IDS.admin), repo.perfiles.get(IDS.admin2)].find(
+        (perfil) => perfil?.activo === false,
+      );
+      expect(inactivo).toBeDefined();
+      expect(auth.baneados.has(inactivo!.id)).toBe(true);
+      const activo = activos[0];
+      expect(auth.baneados.has(activo.id)).toBe(false);
     });
   });
 });

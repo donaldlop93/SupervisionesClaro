@@ -6,7 +6,7 @@ import type {
   Rol,
   UsuariosRepository,
 } from '../../src/usuarios/types';
-import { ErrorEmailDuplicado } from '../../src/usuarios/types';
+import { ErrorEmailDuplicado, ErrorUltimoAdmin } from '../../src/usuarios/types';
 
 export const IDS = {
   admin: '11111111-1111-4111-8111-111111111111',
@@ -67,6 +67,14 @@ export class InMemoryUsuariosRepository implements UsuariosRepository {
     }
     const actual = this.perfiles.get(id);
     if (!actual) throw new Error('Perfil no encontrado al guardar');
+    const dejaDeSerAdminActivo =
+      actual.rol === 'admin' && actual.activo && (datos.rol !== 'admin' || !datos.activo);
+    if (dejaDeSerAdminActivo) {
+      const otrosActivos = [...this.perfiles.values()].some(
+        (perfil) => perfil.id !== id && perfil.rol === 'admin' && perfil.activo,
+      );
+      if (!otrosActivos) throw new ErrorUltimoAdmin();
+    }
     this.perfiles.set(id, {
       ...actual,
       nombre_completo: datos.nombre_completo,

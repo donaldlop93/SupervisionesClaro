@@ -9,6 +9,9 @@ const ADMIN_ID = '11111111-1111-1111-1111-111111111111';
 const SUPERVISOR_ID = '22222222-2222-2222-2222-222222222222';
 const OTHER_SUPERVISOR_ID = '33333333-3333-3333-3333-333333333333';
 const INACTIVE_ADMIN_ID = '44444444-4444-4444-4444-444444444444';
+const INACTIVE_SUPERVISOR_ID = '66666666-6666-6666-6666-666666666666';
+const TEMP_ADMIN_1 = '77777777-7777-7777-7777-777777777777';
+const TEMP_ADMIN_2 = '88888888-8888-8888-8888-888888888888';
 
 let db: PGlite;
 
@@ -60,12 +63,17 @@ beforeAll(async () => {
       ('${ADMIN_ID}', 'admin@test.local', '{"rol":"admin"}', '{"nombre_completo":"Admin Uno"}'),
       ('${SUPERVISOR_ID}', 'super@test.local', '{"rol":"supervisor"}', '{"nombre_completo":"Supervisor Uno"}'),
       ('${OTHER_SUPERVISOR_ID}', 'super2@test.local', '{"rol":"supervisor"}', '{"nombre_completo":"Supervisor Dos"}'),
-      ('${INACTIVE_ADMIN_ID}', 'admin2@test.local', '{"rol":"admin"}', '{"nombre_completo":"Admin Dos"}');
+      ('${INACTIVE_ADMIN_ID}', 'admin2@test.local', '{"rol":"admin"}', '{"nombre_completo":"Admin Dos"}'),
+      ('${INACTIVE_SUPERVISOR_ID}', 'inactivo@test.local', '{"rol":"supervisor"}', '{"nombre_completo":"Supervisor Inactivo"}');
+    update public.profiles set activo = false where id = '${INACTIVE_ADMIN_ID}';
     insert into public.sucursales (nombre) values ('JINOTEGA'), ('GRANADA');
     insert into public.usuario_sucursales (usuario_id, sucursal_id)
       select '${SUPERVISOR_ID}', id from public.sucursales where nombre = 'JINOTEGA';
     insert into public.usuario_sucursales (usuario_id, sucursal_id)
       select '${OTHER_SUPERVISOR_ID}', id from public.sucursales where nombre = 'GRANADA';
+    insert into public.usuario_sucursales (usuario_id, sucursal_id)
+      select '${INACTIVE_SUPERVISOR_ID}', id from public.sucursales where nombre = 'GRANADA';
+    update public.profiles set activo = false where id = '${INACTIVE_SUPERVISOR_ID}';
   `);
 });
 
@@ -117,7 +125,7 @@ describe('RLS de perfiles y sucursales', () => {
   it('admin ve todos los perfiles', async () => {
     await asUser('authenticated', ADMIN_ID);
     const perfiles = await rows<{ id: string }>('select id from public.profiles order by id');
-    expect(perfiles).toHaveLength(4);
+    expect(perfiles).toHaveLength(5);
   });
 
   it('supervisor solo ve sus sucursales', async () => {
@@ -132,7 +140,7 @@ describe('RLS de perfiles y sucursales', () => {
   it('admin ve todas las asignaciones', async () => {
     await asUser('authenticated', ADMIN_ID);
     const result = await rows('select * from public.usuario_sucursales');
-    expect(result).toHaveLength(2);
+    expect(result).toHaveLength(3);
   });
 
   it('supervisor no puede cambiar su rol ni su estado', async () => {
@@ -226,5 +234,81 @@ describe('RLS de perfiles y sucursales', () => {
     expect(perfil).toEqual([{ id: SUPERVISOR_ID, rol: 'supervisor' }]);
     const sucursales = await rows<{ count: string }>('select count(*)::text as count from public.mis_sucursales()');
     expect(sucursales).toEqual([{ count: '1' }]);
+  });
+});
+
+describe('usuario inactivo con JWT vigente', () => {
+  it('solo puede leer su propia fila de perfil', async () => {
+    await asUser('authenticated', INACTIVE_SUPERVISOR_ID);
+    const perfiles = await rows<{ id: string }>('select id from public.profiles');
+    expect(perfiles).toEqual([{ id: INACTIVE_SUPERVISOR_ID }]);
+  });
+
+  it('no puede actualizar su perfil, ni leer sucursales o asignaciones', async () => {
+    await asUser('authenticated', INACTIVE_SUPERVISOR_ID);
+    const update = await db.query(
+      "update public.profiles set nombre_completo = 'Hackeado' where id = $1",
+      [INACTIVE_SUPERVISOR_ID],
+    );
+    expect(update.affectedRows ?? 0).toBe(0);
+    const sucursales = await rows('select * from public.sucursales');
+    expect(sucursales).toEqual([]);
+    const asignaciones = await rows('select * from public.usuario_sucursales');
+    expect(asignaciones).toEqual([]);
+    const mias = await rows('select * from public.mis_sucursales()');
+    expect(mias).toEqual([]);
+  });
+
+});
+
+describe('borrado de usuario de Auth', () => {
+  it('elimina en cascada el perfil y sus asignaciones', async () => {
+    await asSuperuser();
+    const tempId = '99999999-9999-4999-8999-999999999999';
+    await db.query(
+      `insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data)
+       values ($1, 'temp@test.local', '{"rol":"supervisor"}', '{"nombre_completo":"Temporal"}')`,
+      [tempId],
+    );
+    await db.query(
+      `insert into public.usuario_sucursales (usuario_id, sucursal_id)
+       select $1, id from public.sucursales where nombre = 'JINOTEGA'`,
+      [tempId],
+    );
+    await db.query('delete from auth.users where id = $1', [tempId]);
+    const perfiles = await rows('select id from public.profiles where id = $1', [tempId]);
+    expect(perfiles).toEqual([]);
+    const asignaciones = await rows('select * from public.usuario_sucursales where usuario_id = $1', [tempId]);
+    expect(asignaciones).toEqual([]);
+  });
+});
+
+describe('protección del último admin activo', () => {
+  it('impide desactivar o degradar al último admin activo', async () => {
+    await asSuperuser();
+    try {
+      await db.exec(`
+        insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data) values
+          ('${TEMP_ADMIN_1}', 'temp-admin1@test.local', '{"rol":"admin"}', '{"nombre_completo":"Temp Admin 1"}'),
+          ('${TEMP_ADMIN_2}', 'temp-admin2@test.local', '{"rol":"admin"}', '{"nombre_completo":"Temp Admin 2"}');
+      `);
+      // Quedan activos ADMIN_ID, TEMP_ADMIN_1 y TEMP_ADMIN_2.
+      await db.query('update public.profiles set activo = false where id = $1', [ADMIN_ID]);
+      await db.query('update public.profiles set activo = false where id = $1', [TEMP_ADMIN_1]);
+      await expect(
+        db.query('update public.profiles set activo = false where id = $1', [TEMP_ADMIN_2]),
+      ).rejects.toThrow(/último admin activo/i);
+      await expect(
+        db.query("update public.profiles set rol = 'gerente' where id = $1", [TEMP_ADMIN_2]),
+      ).rejects.toThrow(/último admin activo/i);
+    } finally {
+      await asSuperuser();
+      await db.query('update public.profiles set activo = true where id = $1', [ADMIN_ID]);
+      await db.query('delete from auth.users where id = any($1::uuid[])', [[TEMP_ADMIN_1, TEMP_ADMIN_2]]);
+    }
+    const activos = await rows<{ count: string }>(
+      "select count(*)::text as count from public.profiles where rol = 'admin' and activo",
+    );
+    expect(activos).toEqual([{ count: '1' }]);
   });
 });

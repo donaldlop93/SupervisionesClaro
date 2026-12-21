@@ -1,4 +1,5 @@
 import { AppError } from '../errors';
+import { ErrorUltimoAdmin } from './types';
 import {
   normalizarNombre,
   validarAccesoAdmin,
@@ -133,6 +134,9 @@ export class AdminUsuariosService {
         await this.auth.desbanearUsuario(id).catch(() => undefined);
       } else if (cambioBan === 'desbanear') {
         await this.auth.banearUsuario(id).catch(() => undefined);
+      }
+      if (error instanceof ErrorUltimoAdmin) {
+        throw new AppError(409, error.message);
       }
       throw error;
     }

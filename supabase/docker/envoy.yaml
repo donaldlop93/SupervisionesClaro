@@ -27,13 +27,25 @@ static_resources:
                       domains: ['*']
                       routes:
                         - match:
-                            prefix: /auth/v1
+                            path: /auth/v1
                           route:
                             cluster: auth
                             prefix_rewrite: /
                             timeout: 0s
                         - match:
-                            prefix: /rest/v1
+                            prefix: /auth/v1/
+                          route:
+                            cluster: auth
+                            prefix_rewrite: /
+                            timeout: 0s
+                        - match:
+                            path: /rest/v1
+                          route:
+                            cluster: rest
+                            prefix_rewrite: /
+                            timeout: 0s
+                        - match:
+                            prefix: /rest/v1/
                           route:
                             cluster: rest
                             prefix_rewrite: /

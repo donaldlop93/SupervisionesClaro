@@ -20,7 +20,18 @@ const envSchema = z.object({
 export type Env = z.infer<typeof envSchema>;
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
-  const parsed = envSchema.safeParse(source);
+  const preparado: NodeJS.ProcessEnv = { ...source };
+
+  if (!preparado.DATABASE_URL && preparado.POSTGRES_PASSWORD) {
+    preparado.DATABASE_URL = `postgresql://postgres:${encodeURIComponent(preparado.POSTGRES_PASSWORD)}@localhost:5432/postgres`;
+  }
+  if (!preparado.SUPABASE_URL) preparado.SUPABASE_URL = 'http://localhost:8000';
+  if (!preparado.SUPABASE_ANON_KEY) preparado.SUPABASE_ANON_KEY = preparado.ANON_KEY;
+  if (!preparado.SUPABASE_SERVICE_ROLE_KEY) {
+    preparado.SUPABASE_SERVICE_ROLE_KEY = preparado.SERVICE_ROLE_KEY;
+  }
+
+  const parsed = envSchema.safeParse(preparado);
   if (!parsed.success) {
     const detalle = parsed.error.issues
       .map((issue) => `${issue.path.join('.') || 'env'}: ${issue.message}`)

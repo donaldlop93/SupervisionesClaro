@@ -1,5 +1,12 @@
 import type { Pool } from 'pg';
+import { ErrorUltimoAdmin } from './types';
 import type { DatosPerfil, Perfil, PerfilConSucursales, Rol, UsuariosRepository } from './types';
+
+function esErrorUltimoAdmin(error: unknown): boolean {
+  const code = (error as { code?: string } | null)?.code;
+  const mensaje = error instanceof Error ? error.message : String(error);
+  return code === 'P0001' && /último admin activo/i.test(mensaje);
+}
 
 export class PgUsuariosRepository implements UsuariosRepository {
   constructor(private readonly pool: Pool) {}
@@ -71,6 +78,7 @@ export class PgUsuariosRepository implements UsuariosRepository {
       await client.query('commit');
     } catch (error) {
       await client.query('rollback');
+      if (esErrorUltimoAdmin(error)) throw new ErrorUltimoAdmin();
       throw error;
     } finally {
       client.release();
